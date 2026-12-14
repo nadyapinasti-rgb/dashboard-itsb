@@ -27,7 +27,11 @@ main{margin-left:194px;padding:108px 18px 30px;max-width:none;min-height:100vh}.
 .lapbox{border:1px solid #1d4c84;border-radius:12px;padding:10px 12px;background:#06204a80;display:flex;flex-direction:column;gap:3px}
 .lapbox b{font-size:20px;color:#fff}
 .lapbox .up{color:#53e2b2;font-size:11px;font-weight:700}.lapbox .down{color:#ff8ca5;font-size:11px;font-weight:700}
-.day div.it.todo-it{color:#ffc766}.day div.it.todo-it.done{color:#7f93b3;text-decoration:line-through}
+.day div.it.todo-it{color:#ffc766}.day div.it.notion-it{color:#7fe3ff}.day div.it.notion-it.done{color:#7f93b3;text-decoration:line-through}
+/* Kalender Notion */
+.nt-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr);gap:12px}.nt-grid>.card{margin-bottom:0}.nt-wide{grid-column:1/-1}@media(max-width:900px){.nt-grid{grid-template-columns:1fr}}
+.nt-row{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #446fa433}.nt-row:last-child{border-bottom:0}.nt-date{flex:0 0 74px;font-size:11px;color:#9fd0ff;font-weight:700}.nt-date.late{color:#ff8ca5}.nt-row .grow{min-width:0}.nt-row b{display:block;overflow-wrap:anywhere}.nt-row b a{color:inherit;text-decoration:none}.nt-row b a:hover{text-decoration:underline}.nt-row small{color:#8fb0da;font-size:11px}.nt-row.done b{color:#7f93b3;text-decoration:line-through}
+.nt-stok{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}.nt-stok div{border:1px solid #1d4c84;border-radius:12px;padding:10px 12px;background:#06204a80}.nt-stok b{font-size:24px;display:block}.day div.it.todo-it.done{color:#7f93b3;text-decoration:line-through}
 header .app-sub{color:#9fd0ff;font-size:10px;letter-spacing:.4px;margin-bottom:2px}
 header .search{width:250px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -117,11 +121,11 @@ const MN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","Se
 const PIL=[["Edukasi & Akademik",20],["PMB & Beasiswa",20],["Kehidupan Kampus",15],["Testimoni & Alumni",15],["Prestasi & Inovasi",10],["Karier & Industri",10],["Event & Kegiatan",5],["Hiburan & Tren",5]],PN=PIL.map(p=>p[0]);
 const PRODI0=["Informatika","Perencanaan Wilayah dan Kota (PWK)","Manajemen Bisnis Internasional (MBI)","Teknik Metalurgi dan Material","Teknik Perminyakan","Teknologi Pengolahan Pulp dan Kertas","Teknologi Pengolahan Sawit","Prodi 8 (isi nama)","Prodi 9 (isi nama)","Prodi 10 (isi nama)","Prodi 11 (isi nama)","Prodi 12 (isi nama)","Prodi 13 (isi nama)"];
 const SLOT=["Edukasi prodi","Info beasiswa prodi","Sharing session alumni","Sharing session mahasiswa","Testimoni mahasiswa","Testimoni alumni","Profil dosen","Fasilitas dan lab","Prospek karier","Prestasi dan kegiatan mahasiswa"];
-const TABS=[["dash","Overview"],["cal","Content Calendar"],["todo","My Tasks"],["tracker","Content Tracker"],["insight","Analytics"],["lap","Reports"],["followers","Audience"],["prodi","Programs"],["set","Settings"]];
+const TABS=[["dash","Overview"],["cal","Content Calendar"],["notion","Kalender Notion"],["todo","My Tasks"],["tracker","Content Tracker"],["insight","Analytics"],["lap","Reports"],["followers","Audience"],["prodi","Programs"],["set","Settings"]];
 const TS=["Belum","Proses","Selesai"],TP=["Tinggi","Sedang","Rendah"];
 const PER_IG=["7 hari","14 hari","30 hari","90 hari","Kustom"],PER_TT=["7 hari","28 hari","60 hari","365 hari","Kustom"];
 const now=new Date();
-let S={settings:{year:now.getFullYear(),tp:2,tpub:2,tf:10000},tracker:[],insight:[],followers:[],prodi:[],todo:[],rep_ig:[],rep_tt:[],trash:[]};
+let S={settings:{year:now.getFullYear(),tp:2,tpub:2,tf:10000},tracker:[],insight:[],followers:[],prodi:[],todo:[],rep_ig:[],rep_tt:[],trash:[],notion:null};
 let fsv2={},lapSub="rep_ig",imp=null,flashMsg="",QF={},HL=null,kpiOpen=null,FT={},SEL={},ftFocus=null,BE={};
 let tab="dash",cal={y:now.getFullYear(),m:now.getMonth()+1},edit=null,fsv="",charts=[],db=null,uid=null,q=Promise.resolve(),sb=null,workspaceId=null,realtimeChannel=null;
 const $=s=>document.querySelector(s);
@@ -179,7 +183,7 @@ async function loadWorkspace(){
  const {data:rows,error}=await sb.from("app_data").select("data_key,payload,updated_at").eq("workspace_id",workspaceId);
  if(error)throw error;
  const found=new Set();
- for(const row of rows||[]){if(DATA_KEYS.includes(row.data_key)){S[row.data_key]=row.data_key==="settings"?Object.assign(S.settings,row.payload||{}):(row.payload??S[row.data_key]);found.add(row.data_key)}}
+ for(const row of rows||[]){if(row.data_key==="notion"){S.notion=row.payload||null;continue}if(DATA_KEYS.includes(row.data_key)){S[row.data_key]=row.data_key==="settings"?Object.assign(S.settings,row.payload||{}):(row.payload??S[row.data_key]);found.add(row.data_key)}}
  // One-time migration: if a key is not yet in cloud, bring over the current browser's localStorage copy.
  for(const key of DATA_KEYS){
   if(!found.has(key)){
@@ -193,7 +197,7 @@ async function loadWorkspace(){
  render();
  if(realtimeChannel)await sb.removeChannel(realtimeChannel);
  realtimeChannel=sb.channel("itsb-dashboard-"+workspaceId).on("postgres_changes",{event:"*",schema:"public",table:"app_data",filter:"workspace_id=eq."+workspaceId},payload=>{
-  const row=payload.new;if(!row||!DATA_KEYS.includes(row.data_key))return;
+  const row=payload.new;if(row&&row.data_key==="notion"){S.notion=row.payload||null;setStoreStatus("Kalender Notion diperbarui");if(tab==="notion"||tab==="cal")render();return}if(!row||!DATA_KEYS.includes(row.data_key))return;
   S[row.data_key]=row.data_key==="settings"?Object.assign(S.settings,row.payload||{}):(row.payload??S[row.data_key]);
   cal.y=S.settings.year;applyPL();setStoreStatus("Data tim diperbarui");render();
  }).subscribe();
@@ -247,7 +251,7 @@ async function enterAppNow(session){
 /* ---------- tampilan ---------- */
 function nav(){$("#nav").innerHTML=TABS.map(t=>`<button data-t="${t[0]}" class="${t[0]===tab?"on":""}">${t[1]}</button>`).join("")}
 $("#nav").onclick=e=>{const t=e.target.dataset.t;if(t){tab=t;edit=null;HL=null;QF={};render()}};
-function render(){nav();if(isViewer())edit=null,imp=null;charts.forEach(c=>c.destroy());charts=[];({dash,cal:calendar,todo:()=>crud("todo"),tracker:()=>crud("tracker"),insight:()=>crud("insight"),lap:laporan,followers:followersTab,prodi,set:settings})[tab]()}
+function render(){nav();if(isViewer())edit=null,imp=null;charts.forEach(c=>c.destroy());charts=[];({dash,cal:calendar,notion:notionTab,todo:()=>crud("todo"),tracker:()=>crud("tracker"),insight:()=>crud("insight"),lap:laporan,followers:followersTab,prodi,set:settings})[tab]()}
 function monthData(){
  const y=S.settings.year,{tp,tpub}=S.settings,out=[];
  for(let m=1;m<=12;m++){
@@ -293,17 +297,41 @@ function dash(){
 }
 function calendar(){
  const {y,m}=cal,tg=S.settings.tpub,first=new Date(y,m-1,1),off=(first.getDay()+6)%7,dim=new Date(y,m,0).getDate();
- let h=`<div class="card"><div class="row"><button class="b" id="pv">‹</button><b class="grow" style="text-align:center">${MN[m-1]} ${y}</b><button class="b" id="nx">›</button></div><div class="note" style="margin-bottom:8px">Hijau = target harian (${tg} konten) tercapai, merah muda = di bawah target sampai hari ini. Klik tanggal untuk menambah konten. Teks <span style="color:#ffc766">kuning</span> = tugas dari My Tasks sesuai tenggat.</div><div class="cal">`;
+ let h=`<div class="card"><div class="row"><button class="b" id="pv">‹</button><b class="grow" style="text-align:center">${MN[m-1]} ${y}</b><button class="b" id="nx">›</button></div><div class="note" style="margin-bottom:8px">Hijau = target harian (${tg} konten) tercapai, merah muda = di bawah target sampai hari ini. Klik tanggal untuk menambah konten. Teks <span style="color:#ffc766">kuning</span> = tugas dari My Tasks sesuai tenggat. Teks <span style="color:#7fe3ff">biru muda</span> = jadwal dari Kalender Notion.</div><div class="cal">`;
  ["Sen","Sel","Rab","Kam","Jum","Sab","Min"].forEach(d=>h+=`<div class="h">${d}</div>`);
  for(let i=0;i<42;i++){
   const dt=new Date(y,m-1,1-off+i),ds=ymd(dt.getFullYear(),dt.getMonth()+1,dt.getDate()),inm=dt.getMonth()===m-1;
-  const it=S.tracker.filter(r=>r.pub===ds),td=(S.todo||[]).filter(t=>t.due===ds),cl=!inm?"o":it.length>=tg?"g":ds<=today()?"r":"";
-  h+=`<div class="day ${cl}" data-d="${ds}"><span class="d">${dt.getDate()}</span>`+it.slice(0,3).map(r=>`<div class="it">${esc(r.platform)}: ${esc(r.title)}</div>`).join("")+(it.length>3?`<div class="note">+${it.length-3} lagi</div>`:"")+td.slice(0,2).map(t=>`<div class="it todo-it ${t.status==="Selesai"?"done":""}">Tugas: ${esc(t.title)}</div>`).join("")+(td.length>2?`<div class="note">+${td.length-2} tugas</div>`:"")+(it.length?`<span class="n">${it.length} konten</span>`:"")+(td.length?`<span class="n" style="color:#ffc766">${td.length} tugas</span>`:"")+`</div>`;
+  const it=S.tracker.filter(r=>r.pub===ds),td=(S.todo||[]).filter(t=>t.due===ds),nt=notionItems().filter(x=>x.date===ds),cl=!inm?"o":it.length>=tg?"g":ds<=today()?"r":"";
+  h+=`<div class="day ${cl}" data-d="${ds}"><span class="d">${dt.getDate()}</span>`+it.slice(0,3).map(r=>`<div class="it">${esc(r.platform)}: ${esc(r.title)}</div>`).join("")+(it.length>3?`<div class="note">+${it.length-3} lagi</div>`:"")+td.slice(0,2).map(t=>`<div class="it todo-it ${t.status==="Selesai"?"done":""}">Tugas: ${esc(t.title)}</div>`).join("")+(td.length>2?`<div class="note">+${td.length-2} tugas</div>`:"")+nt.slice(0,2).map(x=>`<div class="it notion-it ${x.status==="Selesai"?"done":""}">N: ${esc(x.title)}</div>`).join("")+(nt.length>2?`<div class="note">+${nt.length-2} Notion</div>`:"")+(it.length?`<span class="n">${it.length} konten</span>`:"")+(td.length?`<span class="n" style="color:#ffc766">${td.length} tugas</span>`:"")+(nt.length?`<span class="n" style="color:#7fe3ff">${nt.length} Notion</span>`:"")+`</div>`;
  }
  $("#main").innerHTML=h+"</div></div>";
  $("#pv").onclick=()=>{cal.m--;if(cal.m<1){cal.m=12;cal.y--}render()};
  $("#nx").onclick=()=>{cal.m++;if(cal.m>12){cal.m=1;cal.y++}render()};
  document.querySelectorAll(".day").forEach(d=>d.onclick=()=>{if(isViewer())return;tab="tracker";edit={k:"tracker",id:null,pre:{pub:d.dataset.d,status:"Terjadwal"}};render()});
+}
+/* ---------- Kalender Notion (hanya baca; diisi otomatis oleh GitHub Actions "Sinkron kalender Notion") ---------- */
+function notionItems(){const n=S.notion;return n&&Array.isArray(n.items)?n.items:[]}
+function notionTab(){
+ const N=S.notion,items=notionItems(),d0=new Date(),td=ymd(d0.getFullYear(),d0.getMonth()+1,d0.getDate());
+ const mon=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-((d0.getDay()+6)%7)),sun=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+6),lim=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+30);
+ const ws=ymd(mon.getFullYear(),mon.getMonth()+1,mon.getDate()),we=ymd(sun.getFullYear(),sun.getMonth()+1,sun.getDate()),le=ymd(lim.getFullYear(),lim.getMonth()+1,lim.getDate());
+ const open=x=>x.status!=="Selesai",isVid=x=>x.type==="Video real"||x.type==="Video animasi";
+ const safeUrl=u=>/^https:\/\/(www\.)?notion\.(so|site)\/|^https:\/\/app\.notion\.com\//.test(u||"")?u:"";
+ const dayLbl=s=>s?new Date(s+"T00:00:00").toLocaleDateString("id-ID",{weekday:"short",day:"2-digit",month:"short"}):"Tanpa tanggal";
+ const stPill=s=>`<span class="pill ${s==="Selesai"?"t":s==="Siap"||s==="Terjadwal"?"s":""}">${esc(s||"Belum")}</span>`;
+ const row=x=>{const late=x.date&&x.date<td&&open(x),u=safeUrl(x.url),t=esc(x.title);return `<div class="nt-row ${x.status==="Selesai"?"done":""}"><div class="nt-date ${late?"late":""}">${dayLbl(x.date)}${late?"<br>terlewat":""}</div><div class="grow"><b>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>`:t}</b><small>${esc(x.type||"Tanpa jenis")}${x.platforms&&x.platforms.length?" • "+esc(x.platforms.join(", ")):""}${x.note?" • "+esc(x.note):""}</small></div>${stPill(x.status)}</div>`};
+ const list=(arr,empty)=>arr.length?arr.map(row).join(""):`<div class="note" style="padding:14px 0">${empty}</div>`;
+ const week=items.filter(x=>(x.date&&x.date>=ws&&x.date<=we)||(x.date&&x.date<ws&&open(x)&&!isVid(x)));
+ const next=items.filter(x=>x.date&&x.date>we&&x.date<=le&&open(x));
+ const stok=items.filter(x=>isVid(x)&&x.status==="Siap"),sr=stok.filter(x=>x.type==="Video real"),sa=stok.filter(x=>x.type==="Video animasi");
+ const todo=items.filter(x=>x.type==="To do"&&open(x));
+ let h=`<div class="card"><div class="dash-title"><h2>Kalender Notion</h2><span class="note">${N&&N.synced_at?"Disalin dari Notion "+new Date(N.synced_at).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"Belum pernah disalin"}</span></div><div class="note">Isi halaman ini otomatis disalin dari Notion "Kalender Konten ITSB" tiap jam. Ubah jadwal, status, dan to do langsung di Notion. Klik judul untuk membukanya di Notion.</div></div>`;
+ if(!N){$("#main").innerHTML=h+`<div class="card"><div class="note">Belum ada data. Setelah langkah "Kalender Notion" di README-SETUP-ID.md selesai, jalankan workflow <b>Sinkron kalender Notion</b> di tab Actions GitHub, lalu muat ulang halaman ini.</div></div>`;return}
+ h+=`<div class="nt-grid"><div class="card"><div class="dash-title"><h2>Minggu ini</h2><span class="note">${dmy(ws).slice(0,5)} – ${dmy(we).slice(0,5)}</span></div>${list(week,"Tidak ada jadwal minggu ini.")}</div>`;
+ h+=`<div class="card"><div class="dash-title"><h2>Stok video siap</h2><span class="note">Status Siap</span></div><div class="nt-stok"><div><span class="note">Video real</span><b>${sr.length}</b></div><div><span class="note">Video animasi</span><b>${sa.length}</b></div></div>${list(stok,"Belum ada video berstatus Siap.")}</div>`;
+ h+=`<div class="card"><div class="dash-title"><h2>30 hari ke depan</h2><span class="note">Belum selesai</span></div>${list(next,"Belum ada jadwal setelah minggu ini.")}</div>`;
+ h+=`<div class="card"><div class="dash-title"><h2>To do</h2><span class="note">${todo.length} belum selesai</span></div>${list(todo,"Semua to do sudah selesai.")}</div></div>`;
+ $("#main").innerHTML=h;
 }
 function crud(k,pre=""){
  const c=E[k];let h=pre;
@@ -859,9 +887,9 @@ function kpiDetail(k,{D,last,act,P}){
 
 /* ---------- hak akses: viewer = lihat saja ---------- */
 const ROLE_LBL={owner:"Owner",editor:"Editor",viewer:"Viewer (lihat saja)"};
-function isViewer(){return window.ITSB_ROLE==="viewer"}
+function isViewer(){return window.ITSB_ROLE==="viewer"||window.ITSB_ROLE==="sync"}
 function applyRole(session){
- const r=window.ITSB_ROLE;document.body.classList.toggle("ro",r==="viewer");
+ const r=window.ITSB_ROLE;document.body.classList.toggle("ro",r==="viewer"||r==="sync");
  const p=document.querySelector("header .profile>div:not(.avatar)");
  if(p&&session&&session.user){const em=session.user.email||"";p.innerHTML=`<b>${esc(em.split("@")[0]||"Pengguna")}</b><br><span class="sub">${esc(ROLE_LBL[r]||r||"")}</span>`;p.title=em}
 }

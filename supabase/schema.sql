@@ -23,6 +23,7 @@ create table if not exists public.app_data (
 --   todo                                         : My Tasks
 --   rep_ig, rep_tt                               : Reports Instagram / TikTok
 --   trash                                        : Tempat Sampah (30 hari)
+--   notion                                       : Kalender Notion (hanya ditulis akun sinkron)
 do $$
 declare c text;
 begin
@@ -37,7 +38,24 @@ end $$;
 
 alter table public.app_data
   add constraint app_data_data_key_check
-  check (data_key in ('settings','tracker','insight','followers','prodi','todo','rep_ig','rep_tt','trash'));
+  check (data_key in ('settings','tracker','insight','followers','prodi','todo','rep_ig','rep_tt','trash','notion'));
+
+-- Role anggota. 'sync' = akun khusus GitHub Actions yang hanya boleh menulis Kalender Notion.
+do $$
+declare c text;
+begin
+  for c in
+    select conname from pg_constraint
+    where conrelid = 'public.workspace_members'::regclass and contype = 'c'
+      and pg_get_constraintdef(oid) ilike '%role%'
+  loop
+    execute format('alter table public.workspace_members drop constraint %I', c);
+  end loop;
+end $$;
+
+alter table public.workspace_members
+  add constraint workspace_members_role_check
+  check (role in ('owner','editor','viewer','sync'));
 
 alter table public.workspace_members enable row level security;
 alter table public.app_data enable row level security;
@@ -52,7 +70,9 @@ drop policy if exists "Workspace members can read shared data" on public.app_dat
 create policy "Workspace members can read shared data" on public.app_data
 for select to authenticated using (
   exists (select 1 from public.workspace_members m
-          where m.workspace_id = app_data.workspace_id and m.user_id = auth.uid())
+          where m.workspace_id = app_data.workspace_id and m.user_id = auth.uid()
+          and (m.role in ('owner','editor','viewer')
+               or (m.role = 'sync' and app_data.data_key = 'notion')))
 );
 
 drop policy if exists "Editors can insert shared data" on public.app_data;
@@ -81,6 +101,27 @@ for delete to authenticated using (
   exists (select 1 from public.workspace_members m
           where m.workspace_id = app_data.workspace_id and m.user_id = auth.uid()
           and m.role = 'owner')
+);
+
+-- Akun sinkron Notion: hanya boleh membuat/mengubah baris data_key = 'notion'.
+drop policy if exists "Sync account can insert notion" on public.app_data;
+create policy "Sync account can insert notion" on public.app_data
+for insert to authenticated with check (
+  app_data.data_key = 'notion' and exists (select 1 from public.workspace_members m
+          where m.workspace_id = app_data.workspace_id and m.user_id = auth.uid()
+          and m.role = 'sync')
+);
+
+drop policy if exists "Sync account can update notion" on public.app_data;
+create policy "Sync account can update notion" on public.app_data
+for update to authenticated using (
+  app_data.data_key = 'notion' and exists (select 1 from public.workspace_members m
+          where m.workspace_id = app_data.workspace_id and m.user_id = auth.uid()
+          and m.role = 'sync')
+) with check (
+  app_data.data_key = 'notion' and exists (select 1 from public.workspace_members m
+          where m.workspace_id = app_data.workspace_id and m.user_id = auth.uid()
+          and m.role = 'sync')
 );
 
 -- After inviting team members in Supabase Authentication > Users,

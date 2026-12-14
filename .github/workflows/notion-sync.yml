@@ -1,0 +1,36 @@
+name: Sinkron kalender Notion
+
+"on":
+  schedule:
+    - cron: "7 * * * *"   # tiap jam, menit ke-7
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notion-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Salin Notion ke Supabase
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          # ID database & data source "Kalender" di halaman Notion "Kalender Konten ITSB".
+          # Bukan rahasia: tanpa NOTION_TOKEN, ID ini tidak bisa dipakai untuk membaca apa pun.
+          NOTION_DATABASE_ID: ${{ vars.NOTION_DATABASE_ID || '436126824b7981e3940cda7ad898ef35' }}
+          NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID || '43612682-4b79-810d-9dd5-000bbb41ca6e' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          NOTION_SYNC_EMAIL: ${{ secrets.NOTION_SYNC_EMAIL }}
+          NOTION_SYNC_PASSWORD: ${{ secrets.NOTION_SYNC_PASSWORD }}
+          WORKSPACE_ID: c4966757-b261-46af-846e-812b2412a75d
+        run: node .github/scripts/notion-sync.mjs

@@ -14,7 +14,8 @@ Dashboard tim marketing ITSB untuk merencanakan, mencatat, dan menganalisis kont
 | Menu | Isi |
 |---|---|
 | **Overview** | Ringkasan KPI (kartu bisa diklik untuk detail), grafik konten, penambahan followers, aktivitas terbaru |
-| **Content Calendar** | Kalender tayang konten + tenggat tugas (☐) |
+| **Content Calendar** | Kalender tayang konten + tenggat tugas (☐) + jadwal dari Notion (biru muda) |
+| **Kalender Notion** | Salinan otomatis Notion "Kalender Konten ITSB": minggu ini, stok video siap (real/animasi), 30 hari ke depan, to do. Hanya baca, ubah di Notion |
 | **My Tasks** | To-do tim: tugas, PIC, tenggat, prioritas, status |
 | **Content Tracker** | Daftar konten (ide → tayang), impor massal CSV/Excel/JSON |
 | **Analytics** | Performa per konten (views, likes, komentar, share, saves), impor massal |
@@ -45,6 +46,7 @@ Fitur umum: pencarian di header, **Tempat Sampah** (data terhapus disimpan 30 ha
 |---|---|
 | `owner` | Semua, termasuk menghapus data di level database |
 | `editor` | Menambah, mengubah, menghapus (ke Tempat Sampah), impor |
+| `sync` | Akun khusus GitHub Actions. Hanya boleh menulis data Kalender Notion, tidak bisa membaca data lain |
 | `viewer` | **Hanya melihat.** Tombol tambah/ubah/hapus/impor disembunyikan, dan database juga menolak perubahan (RLS) |
 
 Role tampil di kanan atas header setelah login.
@@ -77,6 +79,22 @@ values ('c4966757-b261-46af-846e-812b2412a75d', 'UUID_USER', 'owner');  -- atau 
 4. Buka tab **Actions** → *Deploy ITSB Dashboard to GitHub Pages* → **Run workflow**. Tunggu ✅.
 5. Buka tab **Actions** → *Supabase keepalive* → **Run workflow** sekali untuk tes (log "HTTP 401" itu normal).
 
+### C. Kalender Notion (opsional)
+Data Notion disalin tiap jam oleh workflow `notion-sync.yml` ke Supabase, jadi tetap hanya terlihat oleh anggota yang login. Token Notion hanya disimpan di GitHub Secrets, tidak pernah ada di website.
+
+1. **Notion:** buka https://www.notion.so/profile/integrations → *New integration* (tipe Internal, akses *Read content* saja) → salin *Internal Integration Secret*. Lalu buka halaman **Kalender Konten ITSB** → menu `•••` → *Connections* → tambahkan integration tadi.
+2. **Supabase:** jalankan ulang `supabase/schema.sql`. Di **Authentication → Users → Add user**, buat akun khusus sinkron (email & password baru, centang *Auto Confirm User*). Daftarkan dengan role `sync`:
+
+```sql
+insert into public.workspace_members (workspace_id, user_id, role)
+values ('c4966757-b261-46af-846e-812b2412a75d', 'UUID_AKUN_SINKRON', 'sync');
+```
+
+3. **GitHub → Settings → Secrets and variables → Actions**, tambah tiga secret: `NOTION_TOKEN` (secret dari langkah 1), `NOTION_SYNC_EMAIL` dan `NOTION_SYNC_PASSWORD` (akun dari langkah 2).
+4. Tab **Actions** → *Sinkron kalender Notion* → **Run workflow**. Setelah ✅, buka menu **Kalender Notion** di dashboard.
+
+Jika database Notion diganti, isi Actions **Variables** `NOTION_DATABASE_ID` / `NOTION_DATA_SOURCE_ID`. Kolom yang dibaca: Judul, Tanggal, Jenis, Status, Platform, Catatan.
+
 ---
 
 ## 4. Memperbarui project yang sudah berjalan
@@ -93,7 +111,7 @@ values ('c4966757-b261-46af-846e-812b2412a75d', 'UUID_USER', 'owner');  -- atau 
 |---|---|
 | Tiap minggu | **Settings → Cadangan data → Ekspor cadangan (JSON)**, simpan di Google Drive tim. Paket gratis Supabase tidak punya backup otomatis. |
 | Tiap akhir bulan | Catat followers semua platform di **Audience**. |
-| Tiap 1–2 bulan | Pastikan workflow *Supabase keepalive* masih aktif. GitHub menonaktifkan workflow terjadwal jika repo tidak ada commit selama 60 hari. |
+| Tiap 1–2 bulan | Pastikan workflow *Supabase keepalive* dan *Sinkron kalender Notion* masih aktif. GitHub menonaktifkan workflow terjadwal jika repo tidak ada commit selama 60 hari. |
 | Saat pergantian pengelola | Tambahkan pengelola baru sebagai `owner`, dan sebagai collaborator di GitHub. |
 
 ---
